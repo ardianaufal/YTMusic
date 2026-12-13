@@ -15,20 +15,26 @@ function readPngDimensions(buffer: Buffer): { width: number; height: number } {
 }
 
 describe('generated macOS icon assets', () => {
-  it('provides a 1024x1024 RGBA app icon PNG', () => {
+  it('provides an official YouTube Music vector SVG and 1024x1024 RGBA app icon PNG', () => {
+    const svg = readFileSync(join(ASSETS_DIR, 'icon.svg'), 'utf-8');
+    expect(svg).toContain('#FF0000');
+    expect(svg).toContain('#FFFFFF');
+
     const buf = readFileSync(join(ASSETS_DIR, 'icon.png'));
     expect(readPngDimensions(buf)).toEqual({ width: 1024, height: 1024 });
   });
 
-  it('provides Retina menu bar template PNG icons (18x18 and 36x36)', () => {
-    const tray1x = readFileSync(join(ASSETS_DIR, 'trayTemplate.png'));
-    const tray2x = readFileSync(join(ASSETS_DIR, 'trayTemplate@2x.png'));
+  it('provides crisp 1x/2x/3x Retina menu bar PNG icons (18x18, 36x36, 54x54)', () => {
+    const tray1x = readFileSync(join(ASSETS_DIR, 'tray.png'));
+    const tray2x = readFileSync(join(ASSETS_DIR, 'tray@2x.png'));
+    const tray3x = readFileSync(join(ASSETS_DIR, 'tray@3x.png'));
 
     expect(readPngDimensions(tray1x)).toEqual({ width: 18, height: 18 });
     expect(readPngDimensions(tray2x)).toEqual({ width: 36, height: 36 });
+    expect(readPngDimensions(tray3x)).toEqual({ width: 54, height: 54 });
   });
 
-  it('provides a valid multi-resolution macOS .icns container', () => {
+  it('provides a valid multi-resolution macOS .icns container with standard Apple chunk types', () => {
     const icns = readFileSync(join(ASSETS_DIR, 'icon.icns'));
     expect(icns.subarray(0, 4).toString('ascii')).toBe('icns');
     const totalLength = icns.readUInt32BE(4);
@@ -36,16 +42,15 @@ describe('generated macOS icon assets', () => {
 
     const expectedTypes = [
       'icp4',
+      'ic11',
       'icp5',
-      'icp6',
+      'ic12',
       'ic07',
+      'ic13',
       'ic08',
+      'ic14',
       'ic09',
       'ic10',
-      'ic11',
-      'ic12',
-      'ic13',
-      'ic14',
     ];
 
     const foundTypes: string[] = [];

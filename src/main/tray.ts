@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Menu, Tray, app, nativeImage } from 'electron';
 import { APP_NAME } from '../shared/constants';
@@ -14,6 +15,36 @@ export interface TrayManagerDeps {
     value: AppSettings[K]
   ) => void;
   onQuit: () => void;
+}
+
+function createTrayIcon(): Electron.NativeImage {
+  const assetsDir = join(app.getAppPath(), 'assets');
+  const icon = nativeImage.createEmpty();
+  const representations: ReadonlyArray<{
+    file: string;
+    scaleFactor: number;
+    size: number;
+  }> = [
+    { file: 'tray.png', scaleFactor: 1.0, size: 18 },
+    { file: 'tray@2x.png', scaleFactor: 2.0, size: 36 },
+    { file: 'tray@3x.png', scaleFactor: 3.0, size: 54 },
+  ];
+
+  for (const rep of representations) {
+    try {
+      const buffer = readFileSync(join(assetsDir, rep.file));
+      icon.addRepresentation({
+        scaleFactor: rep.scaleFactor,
+        width: rep.size,
+        height: rep.size,
+        buffer,
+      });
+    } catch {
+      // Ignore missing scale representation
+    }
+  }
+
+  return icon;
 }
 
 function truncate(text: string, maxLength: number): string {
@@ -38,9 +69,7 @@ export class TrayManager {
 
   constructor(deps: TrayManagerDeps) {
     this.deps = deps;
-    const iconPath = join(app.getAppPath(), 'assets', 'trayTemplate.png');
-    const icon = nativeImage.createFromPath(iconPath);
-    icon.setTemplateImage(true);
+    const icon = createTrayIcon();
 
     this.tray = new Tray(icon);
     this.tray.setToolTip(APP_NAME);

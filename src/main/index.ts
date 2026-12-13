@@ -61,12 +61,17 @@ if (gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    const appIconPath = join(app.getAppPath(), 'assets', 'icon.png');
     if (process.platform === 'darwin') {
       app.setAboutPanelOptions({
         applicationName: APP_NAME,
         applicationVersion: app.getVersion(),
         copyright: 'MIT License',
+        iconPath: appIconPath,
       });
+      if (!app.isPackaged && app.dock) {
+        app.dock.setIcon(appIconPath);
+      }
     }
 
     const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
