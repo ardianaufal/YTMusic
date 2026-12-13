@@ -298,7 +298,7 @@ public enum AppConstants {
     public static let ytMusicHost = "music.youtube.com"
     public static let ytMusicURL = URL(string: "https://music.youtube.com")!
     public static let googleAccountChooserURL = URL(
-        string: "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmusic.youtube.com"
+        string: "https://accounts.google.com/AccountChooser?service=youtube&uilel=3&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F"
     )!
     public static let appName = "YouTube Music"
     public static let bundleIdentifier = "com.ardianaufal.ytmusic"

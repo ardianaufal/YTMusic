@@ -35,6 +35,10 @@ final class UserAgentBuilderTests: XCTestCase {
             UserAgentBuilder.safariApplicationName(safariPlistPath: plistURL.path),
             "Version/19.1.2 Safari/605.1.15"
         )
+        XCTAssertEqual(
+            UserAgentBuilder.safariUserAgent(safariPlistPath: plistURL.path),
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.1.2 Safari/605.1.15"
+        )
     }
 
     func testFallsBackCleanlyWhenPlistMissingOrInvalid() {
@@ -42,7 +46,18 @@ final class UserAgentBuilderTests: XCTestCase {
             UserAgentBuilder.safariApplicationName(safariPlistPath: "/nonexistent/Info.plist"),
             "Version/\(UserAgentBuilder.fallbackSafariVersion) Safari/605.1.15"
         )
+        XCTAssertEqual(
+            UserAgentBuilder.safariUserAgent(safariPlistPath: "/nonexistent/Info.plist"),
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(UserAgentBuilder.fallbackSafariVersion) Safari/605.1.15"
+        )
 
         XCTAssertNil(UserAgentBuilder.extractVersion(from: Data("not a plist".utf8)))
+    }
+
+    func testPasskeyFallbackScriptTargetsGoogleAuth() {
+        let script = AuthScripts.passkeyFallbackScript
+        XCTAssertTrue(script.contains("accounts\\.google\\."))
+        XCTAssertTrue(script.contains("PublicKeyCredential"))
+        XCTAssertTrue(script.contains("NotAllowedError"))
     }
 }

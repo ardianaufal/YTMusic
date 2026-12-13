@@ -18,6 +18,12 @@ public enum UserAgentBuilder {
         return "Version/\(version) \(safariWebKitToken)"
     }
 
+    public static func safariUserAgent(
+        safariPlistPath: String = defaultSafariPlistPath
+    ) -> String {
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) \(safariApplicationName(safariPlistPath: safariPlistPath))"
+    }
+
     public static func extractVersion(from plistData: Data) -> String? {
         guard let rawObject = try? PropertyListSerialization.propertyList(
             from: plistData,

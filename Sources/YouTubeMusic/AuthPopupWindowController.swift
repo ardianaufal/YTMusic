@@ -5,15 +5,18 @@ import YTMusicCore
 final class AuthPopupWindowController: NSWindowController, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     private let webView: WKWebView
     private let onNavigateToYouTubeMusic: (URL) -> Void
+    private let onAuthDidClose: () -> Void
     private let onClose: (AuthPopupWindowController) -> Void
 
     init(
         configuration: WKWebViewConfiguration,
         onNavigateToYouTubeMusic: @escaping (URL) -> Void,
+        onAuthDidClose: @escaping () -> Void,
         onClose: @escaping (AuthPopupWindowController) -> Void
     ) {
         self.webView = WKWebView(frame: .zero, configuration: configuration)
         self.onNavigateToYouTubeMusic = onNavigateToYouTubeMusic
+        self.onAuthDidClose = onAuthDidClose
         self.onClose = onClose
 
         let window = NSWindow(
@@ -29,6 +32,7 @@ final class AuthPopupWindowController: NSWindowController, NSWindowDelegate, WKN
         super.init(window: window)
 
         window.delegate = self
+        webView.customUserAgent = UserAgentBuilder.safariUserAgent()
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -51,6 +55,7 @@ final class AuthPopupWindowController: NSWindowController, NSWindowDelegate, WKN
     }
 
     func webViewDidClose(_ webView: WKWebView) {
+        onAuthDidClose()
         window?.close()
     }
 

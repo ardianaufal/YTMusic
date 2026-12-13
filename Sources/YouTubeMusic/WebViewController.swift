@@ -43,6 +43,7 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
         self.webView = WKWebView(frame: .zero, configuration: config)
         super.init(nibName: nil, bundle: nil)
 
+        webView.customUserAgent = UserAgentBuilder.safariUserAgent()
         userContentController.add(WeakScriptMessageHandler(self), name: Self.messageHandlerName)
         installUserScripts(for: bundle)
 
@@ -166,6 +167,13 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
 
     private func installUserScripts(for bundle: CompatibilityBundle) {
         userContentController.removeAllUserScripts()
+
+        let passkeyScript = WKUserScript(
+            source: AuthScripts.passkeyFallbackScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+        userContentController.addUserScript(passkeyScript)
 
         if !bundle.bridgeJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            let selectorData = try? JSONEncoder().encode(bundle.selectors),
@@ -386,6 +394,9 @@ final class WebViewController: NSViewController, WKNavigationDelegate, WKUIDeleg
             configuration: configuration,
             onNavigateToYouTubeMusic: { [weak self] targetURL in
                 self?.loadURL(targetURL)
+            },
+            onAuthDidClose: { [weak self] in
+                self?.reloadPage()
             },
             onClose: { [weak self] closed in
                 self?.authPopups.removeAll { $0 === closed }

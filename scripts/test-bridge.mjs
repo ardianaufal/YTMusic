@@ -295,3 +295,93 @@ test('bridge falls back cleanly to selector config DOM extraction and clicks', (
   assert.equal(nextBtn.clicked, 1);
   assert.equal(likeBtn.clicked, 1);
 });
+
+function loadPasskeyFallbackScript() {
+  const swiftSource = readFileSync(
+    resolve(rootDir, 'Sources/YTMusicCore/AuthScripts.swift'),
+    'utf8'
+  );
+  const match = swiftSource.match(/passkeyFallbackScript\s*=\s*#"""\n([\s\S]*?)\n\s*"""#/);
+  assert.ok(match, 'Could not extract passkeyFallbackScript from AuthScripts.swift');
+  return match[1];
+}
+
+test('passkeyFallbackScript suppresses WebAuthn on Google auth hosts and passes through non-publicKey calls', async () => {
+  const script = loadPasskeyFallbackScript();
+
+  for (const host of ['accounts.google.com', 'accounts.google.co.id', 'accounts.youtube.com']) {
+    let passthroughCalled = 0;
+    class FakeDOMException extends Error {
+      constructor(message, name) {
+        super(message);
+        this.name = name;
+      }
+    }
+    const ctx = {
+      DOMException: FakeDOMException,
+      Error,
+      Promise,
+      Object,
+      PublicKeyCredential: function FakePKC() {},
+      location: { hostname: host },
+      navigator: {
+        credentials: {
+          get(opts) {
+            passthroughCalled += 1;
+            return Promise.resolve({ ok: true, opts });
+          },
+          create(opts) {
+            passthroughCalled += 1;
+            return Promise.resolve({ ok: true, opts });
+          },
+        },
+      },
+    };
+    ctx.window = ctx;
+
+    vm.runInNewContext(script, ctx);
+
+    assert.equal(typeof ctx.PublicKeyCredential, 'undefined', `Expected undefined on ${host}`);
+    await assert.rejects(
+      () => ctx.navigator.credentials.get({ publicKey: { challenge: [] } }),
+      (err) => err && err.name === 'NotAllowedError'
+    );
+    await assert.rejects(
+      () => ctx.navigator.credentials.create({ publicKey: { rp: {} } }),
+      (err) => err && err.name === 'NotAllowedError'
+    );
+    assert.equal(passthroughCalled, 0);
+
+    const passwordResult = await ctx.navigator.credentials.get({ password: true });
+    assert.equal(passwordResult.ok, true);
+    assert.equal(passthroughCalled, 1);
+  }
+});
+
+test('passkeyFallbackScript leaves music.youtube.com completely untouched', async () => {
+  const script = loadPasskeyFallbackScript();
+  const FakePKC = function FakePKC() {};
+  let getCalled = 0;
+
+  const ctx = {
+    Promise,
+    Object,
+    PublicKeyCredential: FakePKC,
+    location: { hostname: 'music.youtube.com' },
+    navigator: {
+      credentials: {
+        get(opts) {
+          getCalled += 1;
+          return Promise.resolve(opts);
+        },
+      },
+    },
+  };
+  ctx.window = ctx;
+
+  vm.runInNewContext(script, ctx);
+
+  assert.equal(ctx.PublicKeyCredential, FakePKC);
+  await ctx.navigator.credentials.get({ publicKey: {} });
+  assert.equal(getCalled, 1);
+});
