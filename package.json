@@ -1,0 +1,29 @@
+{
+  "name": "ytmusic-mac",
+  "version": "1.0.0",
+  "description": "Native-feeling macOS desktop app for YouTube Music",
+  "private": true,
+  "main": "dist/main/index.js",
+  "author": "ardianaufal",
+  "license": "MIT",
+  "scripts": {
+    "icons": "python3 scripts/generate-icons.py",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "start": "npm run build && electron .",
+    "dist:mac": "npm run build && electron-builder --mac --arm64 --x64 --publish never",
+    "dist:mac:arm64": "npm run build && electron-builder --mac --arm64 --publish never",
+    "dist:mac:x64": "npm run build && electron-builder --mac --x64 --publish never",
+    "dist:mac:adhoc": "npm run build && electron-builder --mac --arm64 --x64 -c.mac.identity=- --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

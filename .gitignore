@@ -1,8 +1,7 @@
-.build/
-.swiftpm/
+node_modules/
 dist/
 release/
-DerivedData/
+coverage/
 .DS_Store
-*.xcuserstate
 *.log
+npm-debug.log*
