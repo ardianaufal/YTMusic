@@ -4,6 +4,7 @@
   "description": "Native-feeling macOS desktop app for YouTube Music",
   "private": true,
   "main": "dist/main/index.js",
+  "author": "ardianaufal",
   "license": "MIT",
   "scripts": {
     "icons": "python3 scripts/generate-icons.py",
@@ -11,10 +12,10 @@
     "build": "node scripts/build.mjs",
     "test": "vitest run",
     "start": "npm run build && electron .",
-    "dist:mac": "npm run build && electron-builder --mac --arm64 --x64",
-    "dist:mac:arm64": "npm run build && electron-builder --mac --arm64",
-    "dist:mac:x64": "npm run build && electron-builder --mac --x64",
-    "dist:mac:adhoc": "npm run build && electron-builder --mac --arm64 --x64 -c.mac.identity=-"
+    "dist:mac": "npm run build && electron-builder --mac --arm64 --x64 --publish never",
+    "dist:mac:arm64": "npm run build && electron-builder --mac --arm64 --publish never",
+    "dist:mac:x64": "npm run build && electron-builder --mac --x64 --publish never",
+    "dist:mac:adhoc": "npm run build && electron-builder --mac --arm64 --x64 -c.mac.identity=- --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
