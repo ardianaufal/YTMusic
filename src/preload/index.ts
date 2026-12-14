@@ -18,6 +18,7 @@ const boundVideos = new WeakSet<HTMLVideoElement>();
 
 function applyFullscreenClass(): void {
   document.documentElement?.classList.toggle('ytm-mac-fullscreen', isFullscreen);
+  document.documentElement?.classList.toggle('ytm-fullscreen', isFullscreen);
 }
 
 function syncPlaybackState(): void {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate crisp official YouTube Music icons (.svg, .png, .icns, and Retina tray PNGs)."""
+"""Generate crisp official YouTube Music icons (.svg, .png, .icns, .ico, tray, and thumbar PNGs)."""
 
 from __future__ import annotations
 
@@ -267,6 +267,169 @@ def generate_icns(out_icns: Path) -> None:
     out_icns.write_bytes(header + body)
 
 
+def render_windows_icon_size(size: int) -> Image.Image:
+    """Render a Windows icon frame at exact target resolution."""
+    if size >= 64:
+        return render_yt_music_logo(
+            size=size,
+            radius=size * 0.465,
+            ring_inner_ratio=0.519,
+            ring_outer_ratio=0.592,
+            with_shadow=True,
+        )
+    return render_yt_music_logo(
+        size=size,
+        radius=size * 0.47,
+        ring_inner_ratio=0.512,
+        ring_outer_ratio=0.602,
+        with_shadow=False,
+    )
+
+
+def encode_ico_dib(image: Image.Image) -> bytes:
+    """Encode an RGBA image as a 32-bit BGRA DIB + 1-bit AND mask for Windows ICO."""
+    rgba = image.convert("RGBA")
+    width, height = rgba.size
+    pixels = rgba.load()
+
+    xor_rows = bytearray()
+    and_stride = ((width + 31) // 32) * 4
+    and_rows = bytearray()
+
+    for y in range(height - 1, -1, -1):
+        and_row = bytearray(and_stride)
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            xor_rows.extend((b, g, r, a))
+            if a == 0:
+                and_row[x >> 3] |= 1 << (7 - (x & 7))
+        and_rows.extend(and_row)
+
+    header = struct.pack(
+        "<IiiHHIIiiII",
+        40,              # biSize
+        width,           # biWidth
+        height * 2,      # biHeight (XOR + AND)
+        1,               # biPlanes
+        32,              # biBitCount
+        0,               # biCompression (BI_RGB)
+        len(xor_rows),   # biSizeImage
+        0,               # biXPelsPerMeter
+        0,               # biYPelsPerMeter
+        0,               # biClrUsed
+        0,               # biClrImportant
+    )
+    return header + bytes(xor_rows) + bytes(and_rows)
+
+
+def generate_ico(out_ico: Path) -> None:
+    """Write a multi-resolution Windows .ico (DIB for 16..128, PNG for 256)."""
+    sizes = [16, 24, 32, 48, 64, 128, 256]
+    entries: list[tuple[int, bytes]] = []
+    for size in sizes:
+        img = render_windows_icon_size(size)
+        payload = encode_png(img) if size >= 256 else encode_ico_dib(img)
+        entries.append((size, payload))
+
+    ico_header = struct.pack("<HHH", 0, 1, len(entries))
+    offset = 6 + len(entries) * 16
+    dir_table = bytearray()
+    payload_blobs: list[bytes] = []
+
+    for size, payload in entries:
+        b_dim = 0 if size >= 256 else size
+        dir_table.extend(
+            struct.pack(
+                "<BBBBHHII",
+                b_dim,          # bWidth
+                b_dim,          # bHeight
+                0,              # bColorCount
+                0,              # bReserved
+                1,              # wPlanes
+                32,             # wBitCount
+                len(payload),   # dwBytesInRes
+                offset,         # dwImageOffset
+            )
+        )
+        payload_blobs.append(payload)
+        offset += len(payload)
+
+    out_ico.write_bytes(ico_header + bytes(dir_table) + b"".join(payload_blobs))
+
+
+def box_sdf(
+    px: float,
+    py: float,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+) -> float:
+    """Exact signed distance to axis-aligned rectangle [x0, x1] x [y0, y1]."""
+    cx = (x0 + x1) * 0.5
+    cy = (y0 + y1) * 0.5
+    hx = (x1 - x0) * 0.5
+    hy = (y1 - y0) * 0.5
+    qx = abs(px - cx) - hx
+    qy = abs(py - cy) - hy
+    return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0)
+
+
+def render_white_sdf(size: int, sdf_fn) -> Image.Image:
+    """Render a crisp white-on-transparent icon using 4x4 stratified SDF sampling."""
+    sub_offsets = (
+        (-0.375, -0.375), (-0.125, -0.375), (0.125, -0.375), (0.375, -0.375),
+        (-0.375, -0.125), (-0.125, -0.125), (0.125, -0.125), (0.375, -0.125),
+        (-0.375,  0.125), (-0.125,  0.125), (0.125,  0.125), (0.375,  0.125),
+        (-0.375,  0.375), (-0.125,  0.375), (0.125,  0.375), (0.375,  0.375),
+    )
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    pixels = img.load()
+    for y in range(size):
+        py = y + 0.5
+        for x in range(size):
+            px = x + 0.5
+            d = sdf_fn(px, py)
+            if d <= -1.2:
+                cov = 1.0
+            elif d >= 1.2:
+                cov = 0.0
+            else:
+                hits = 0
+                for ox, oy in sub_offsets:
+                    if sdf_fn(px + ox, py + oy) <= 0.0:
+                        hits += 1
+                cov = hits / 16.0
+            if cov > 0.0:
+                pixels[x, y] = (255, 255, 255, int(round(255.0 * cov)))
+    return img
+
+
+def generate_thumbar_icons() -> None:
+    """Generate crisp 32x32 white taskbar thumbar icons for Windows."""
+    size = 32
+    icons = {
+        "thumbar-play.png": lambda px, py: triangle_sdf(
+            px, py, (9.0, 6.0), (9.0, 26.0), (25.0, 16.0)
+        ),
+        "thumbar-pause.png": lambda px, py: min(
+            box_sdf(px, py, 8.0, 6.5, 13.5, 25.5),
+            box_sdf(px, py, 18.5, 6.5, 24.0, 25.5),
+        ),
+        "thumbar-next.png": lambda px, py: min(
+            triangle_sdf(px, py, (6.5, 7.0), (6.5, 25.0), (20.5, 16.0)),
+            box_sdf(px, py, 21.5, 7.0, 25.5, 25.0),
+        ),
+        "thumbar-prev.png": lambda px, py: min(
+            box_sdf(px, py, 6.5, 7.0, 10.5, 25.0),
+            triangle_sdf(px, py, (25.5, 7.0), (25.5, 25.0), (11.5, 16.0)),
+        ),
+    }
+    for filename, sdf_fn in icons.items():
+        img = render_white_sdf(size, sdf_fn)
+        img.save(ASSETS_DIR / filename, format="PNG", optimize=True)
+
+
 def generate_tray_icons() -> None:
     """Generate crisp 1x/2x/3x full-color YouTube Music menu bar PNGs."""
     specs = [
@@ -293,7 +456,9 @@ def main() -> None:
     icon_1024.save(ASSETS_DIR / "icon.png", format="PNG", optimize=True)
 
     generate_icns(ASSETS_DIR / "icon.icns")
+    generate_ico(ASSETS_DIR / "icon.ico")
     generate_tray_icons()
+    generate_thumbar_icons()
     print("Generated crisp YouTube Music icons in", ASSETS_DIR)
 
 

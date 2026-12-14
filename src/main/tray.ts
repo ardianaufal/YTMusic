@@ -19,6 +19,13 @@ export interface TrayManagerDeps {
 
 function createTrayIcon(): Electron.NativeImage {
   const assetsDir = join(app.getAppPath(), 'assets');
+  if (process.platform === 'win32') {
+    const icoIcon = nativeImage.createFromPath(join(assetsDir, 'icon.ico'));
+    if (!icoIcon.isEmpty()) {
+      return icoIcon;
+    }
+  }
+
   const icon = nativeImage.createEmpty();
   const representations: ReadonlyArray<{
     file: string;
@@ -73,6 +80,10 @@ export class TrayManager {
 
     this.tray = new Tray(icon);
     this.tray.setToolTip(APP_NAME);
+
+    if (process.platform === 'win32') {
+      this.tray.on('click', () => this.deps.onToggleWindow());
+    }
   }
 
   update(
@@ -80,18 +91,29 @@ export class TrayManager {
     settings: AppSettings,
     isWindowVisible: boolean
   ): void {
-    if (
-      settings.showTrackInMenuBar &&
-      track.hasTrack &&
-      track.isPlaying &&
-      track.title
-    ) {
-      const barText = track.artist
-        ? `${track.title} — ${track.artist}`
-        : track.title;
-      this.tray.setTitle(truncate(barText, 36));
+    const isMac = process.platform === 'darwin';
+    if (isMac) {
+      if (
+        settings.showTrackInMenuBar &&
+        track.hasTrack &&
+        track.isPlaying &&
+        track.title
+      ) {
+        const barText = track.artist
+          ? `${track.title} — ${track.artist}`
+          : track.title;
+        this.tray.setTitle(truncate(barText, 36));
+      } else {
+        this.tray.setTitle('');
+      }
+    }
+
+    if (track.hasTrack && track.title) {
+      const prefix = track.isPlaying ? 'Playing' : 'Paused';
+      const details = track.artist ? `${track.title} — ${track.artist}` : track.title;
+      this.tray.setToolTip(truncate(`${prefix}: ${details} — ${APP_NAME}`, 120));
     } else {
-      this.tray.setTitle('');
+      this.tray.setToolTip(APP_NAME);
     }
 
     const menu = Menu.buildFromTemplate([
@@ -169,13 +191,17 @@ export class TrayManager {
             click: (item) =>
               this.deps.onUpdateSetting('notificationsEnabled', item.checked),
           },
-          {
-            label: 'Show Track Title in Menu Bar',
-            type: 'checkbox',
-            checked: settings.showTrackInMenuBar,
-            click: (item) =>
-              this.deps.onUpdateSetting('showTrackInMenuBar', item.checked),
-          },
+          ...(isMac
+            ? [
+                {
+                  label: 'Show Track Title in Menu Bar',
+                  type: 'checkbox' as const,
+                  checked: settings.showTrackInMenuBar,
+                  click: (item: Electron.MenuItem) =>
+                    this.deps.onUpdateSetting('showTrackInMenuBar', item.checked),
+                },
+              ]
+            : []),
           {
             label: 'Launch at Login',
             type: 'checkbox',

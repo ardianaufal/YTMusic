@@ -32,3 +32,20 @@ dmg:
       y: 190
       type: link
       path: /Applications
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  buildUniversalInstaller: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: YouTube Music
+  artifactName: YouTube-Music-Setup-${version}-${arch}.${ext}
+

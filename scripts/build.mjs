@@ -42,6 +42,10 @@ async function build() {
     resolve(rootDir, 'dist/renderer/macos.css')
   );
   copyFileSync(
+    resolve(rootDir, 'src/renderer/windows.css'),
+    resolve(rootDir, 'dist/renderer/windows.css')
+  );
+  copyFileSync(
     resolve(rootDir, 'src/renderer/offline.html'),
     resolve(rootDir, 'dist/renderer/offline.html')
   );

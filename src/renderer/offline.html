@@ -20,7 +20,7 @@
       height: 100%;
       background-color: #030303;
       color: #f1f1f1;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", sans-serif;
       -webkit-font-smoothing: antialiased;
       user-select: none;
     }
@@ -134,12 +134,17 @@
       <div class="actions">
         <button id="retry-btn" type="button">Try Again</button>
       </div>
-      <p class="hint">Press Command + R to reload</p>
+      <p id="reload-hint" class="hint">Press Command + R to reload</p>
     </section>
   </main>
   <script>
     const retryBtn = document.getElementById('retry-btn');
     const messageEl = document.getElementById('message');
+    const reloadHintEl = document.getElementById('reload-hint');
+    if (reloadHintEl) {
+      const isMac = navigator.platform.toLowerCase().includes('mac');
+      reloadHintEl.textContent = isMac ? 'Press Command + R to reload' : 'Press Ctrl + R to reload';
+    }
     const params = new URLSearchParams(window.location.search);
     const reason = params.get('reason');
     if (reason) {

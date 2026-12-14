@@ -52,13 +52,17 @@ export function buildAppMenu(deps: AppMenuDeps): Menu {
       click: (item) =>
         deps.onUpdateSetting('notificationsEnabled', item.checked),
     },
-    {
-      label: 'Show Track Title in Menu Bar',
-      type: 'checkbox',
-      checked: settings.showTrackInMenuBar,
-      click: (item) =>
-        deps.onUpdateSetting('showTrackInMenuBar', item.checked),
-    },
+    ...(isMac
+      ? [
+          {
+            label: 'Show Track Title in Menu Bar',
+            type: 'checkbox' as const,
+            checked: settings.showTrackInMenuBar,
+            click: (item: Electron.MenuItem) =>
+              deps.onUpdateSetting('showTrackInMenuBar', item.checked),
+          },
+        ]
+      : []),
     {
       label: 'Launch at Login',
       type: 'checkbox',
@@ -74,26 +78,31 @@ export function buildAppMenu(deps: AppMenuDeps): Menu {
   ];
 
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac
-      ? [
-          {
-            label: APP_NAME,
-            submenu: [
-              { role: 'about' },
-              { type: 'separator' },
-              { label: 'Preferences', submenu: preferencesSubmenu },
-              { type: 'separator' },
-              { role: 'services' },
-              { type: 'separator' },
-              { role: 'hide' },
-              { role: 'hideOthers' },
-              { role: 'unhide' },
-              { type: 'separator' },
-              { role: 'quit' },
-            ] as MenuItemConstructorOptions[],
-          },
-        ]
-      : []),
+    isMac
+      ? {
+          label: APP_NAME,
+          submenu: [
+            { role: 'about' },
+            { type: 'separator' },
+            { label: 'Preferences', submenu: preferencesSubmenu },
+            { type: 'separator' },
+            { role: 'services' },
+            { type: 'separator' },
+            { role: 'hide' },
+            { role: 'hideOthers' },
+            { role: 'unhide' },
+            { type: 'separator' },
+            { role: 'quit' },
+          ] as MenuItemConstructorOptions[],
+        }
+      : {
+          label: 'File',
+          submenu: [
+            { label: 'Preferences', submenu: preferencesSubmenu },
+            { type: 'separator' },
+            { role: 'quit', label: `Quit ${APP_NAME}` },
+          ] as MenuItemConstructorOptions[],
+        },
     {
       label: 'Edit',
       submenu: [

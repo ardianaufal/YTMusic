@@ -14,7 +14,7 @@ function readPngDimensions(buffer: Buffer): { width: number; height: number } {
   };
 }
 
-describe('generated macOS icon assets', () => {
+describe('generated desktop icon assets', () => {
   it('provides an official YouTube Music vector SVG and 1024x1024 RGBA app icon PNG', () => {
     const svg = readFileSync(join(ASSETS_DIR, 'icon.svg'), 'utf-8');
     expect(svg).toContain('#FF0000');
@@ -69,5 +69,65 @@ describe('generated macOS icon assets', () => {
 
     expect(offset).toBe(icns.length);
     expect(foundTypes).toEqual(expectedTypes);
+  });
+
+  it('provides a valid multi-resolution Windows .ico container (DIB 16..128, PNG 256)', () => {
+    const ico = readFileSync(join(ASSETS_DIR, 'icon.ico'));
+    expect(ico.readUInt16LE(0)).toBe(0);
+    expect(ico.readUInt16LE(2)).toBe(1);
+    expect(ico.readUInt16LE(4)).toBe(7);
+
+    const expectedSizes = [16, 24, 32, 48, 64, 128, 256];
+    const foundSizes: number[] = [];
+
+    for (let i = 0; i < 7; i += 1) {
+      const entryOffset = 6 + i * 16;
+      const rawWidth = ico.readUInt8(entryOffset);
+      const rawHeight = ico.readUInt8(entryOffset + 1);
+      const planes = ico.readUInt16LE(entryOffset + 4);
+      const bitCount = ico.readUInt16LE(entryOffset + 6);
+      const bytesInRes = ico.readUInt32LE(entryOffset + 8);
+      const imageOffset = ico.readUInt32LE(entryOffset + 12);
+
+      const width = rawWidth === 0 ? 256 : rawWidth;
+      const height = rawHeight === 0 ? 256 : rawHeight;
+      expect(width).toBe(height);
+      expect(planes).toBe(1);
+      expect(bitCount).toBe(32);
+
+      const payload = ico.subarray(imageOffset, imageOffset + bytesInRes);
+      expect(payload.length).toBe(bytesInRes);
+
+      if (width < 256) {
+        const expectedAndRowBytes = ((width + 31) >> 5) * 4;
+        const expectedDibSize =
+          40 + width * width * 4 + expectedAndRowBytes * width;
+        expect(bytesInRes).toBe(expectedDibSize);
+        expect(payload.readUInt32LE(0)).toBe(40);
+        expect(payload.readInt32LE(4)).toBe(width);
+        expect(payload.readInt32LE(8)).toBe(width * 2);
+        expect(payload.readUInt16LE(12)).toBe(1);
+        expect(payload.readUInt16LE(14)).toBe(32);
+      } else {
+        expect(readPngDimensions(payload)).toEqual({ width: 256, height: 256 });
+      }
+
+      foundSizes.push(width);
+    }
+
+    expect(foundSizes).toEqual(expectedSizes);
+  });
+
+  it('provides 32x32 white taskbar thumbar PNG icons for Windows', () => {
+    const filenames = [
+      'thumbar-prev.png',
+      'thumbar-play.png',
+      'thumbar-pause.png',
+      'thumbar-next.png',
+    ];
+    for (const filename of filenames) {
+      const buf = readFileSync(join(ASSETS_DIR, filename));
+      expect(readPngDimensions(buf)).toEqual({ width: 32, height: 32 });
+    }
   });
 });

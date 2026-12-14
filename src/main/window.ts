@@ -6,6 +6,8 @@ import {
   AUTH_POPUP_CSS,
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
+  WINDOWS_AUTH_POPUP_CSS,
+  WINDOWS_TITLEBAR_HEIGHT,
   YTMUSIC_URL,
 } from '../shared/constants';
 import { IPC } from '../shared/ipc';
@@ -122,18 +124,51 @@ function attachAuthPopupGuards(popup: BrowserWindow, mainWin: BrowserWindow): vo
   });
 }
 
+function syncWindowsTitleBarOverlay(
+  win: BrowserWindow,
+  isLightPage: boolean
+): void {
+  if (process.platform !== 'win32' || win.isDestroyed()) {
+    return;
+  }
+  try {
+    win.setTitleBarOverlay(
+      isLightPage
+        ? {
+            color: '#ffffff',
+            symbolColor: '#1f1f1f',
+            height: WINDOWS_TITLEBAR_HEIGHT,
+          }
+        : {
+            color: '#030303',
+            symbolColor: '#f1f1f1',
+            height: WINDOWS_TITLEBAR_HEIGHT,
+          }
+    );
+  } catch {
+    // Ignore unsupported titleBarOverlay updates
+  }
+}
+
 export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
+  const isMac = process.platform === 'darwin';
+  const isWin = process.platform === 'win32';
   const appPath = app.getAppPath();
   const preloadPath = join(appPath, 'dist', 'preload', 'index.js');
-  const macosCssPath = join(appPath, 'dist', 'renderer', 'macos.css');
   const offlineHtmlPath = join(appPath, 'dist', 'renderer', 'offline.html');
-  const iconPath = join(appPath, 'assets', 'icon.png');
+  const iconPath = join(appPath, 'assets', isWin ? 'icon.ico' : 'icon.png');
 
-  let cachedMacosCss = '';
-  try {
-    cachedMacosCss = readFileSync(macosCssPath, 'utf-8');
-  } catch {
-    cachedMacosCss = '';
+  let cachedPlatformCss = '';
+  const platformCssFile = isMac ? 'macos.css' : isWin ? 'windows.css' : '';
+  if (platformCssFile) {
+    try {
+      cachedPlatformCss = readFileSync(
+        join(appPath, 'dist', 'renderer', platformCssFile),
+        'utf-8'
+      );
+    } catch {
+      cachedPlatformCss = '';
+    }
   }
 
   const initialBounds = resolveRestoredBounds(deps.getSettings().windowBounds);
@@ -146,8 +181,18 @@ export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     title: APP_NAME,
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 24 },
+    titleBarStyle: isMac ? 'hiddenInset' : isWin ? 'hidden' : 'default',
+    ...(isMac ? { trafficLightPosition: { x: 16, y: 24 } } : {}),
+    ...(isWin
+      ? {
+          titleBarOverlay: {
+            color: '#030303',
+            symbolColor: '#f1f1f1',
+            height: WINDOWS_TITLEBAR_HEIGHT,
+          },
+          autoHideMenuBar: true,
+        }
+      : {}),
     backgroundColor: '#030303',
     show: false,
     icon: iconPath,
@@ -229,7 +274,7 @@ export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
     }
 
     if (
-      process.platform === 'darwin' &&
+      (isMac || isWin) &&
       deps.getSettings().keepPlayingInBackground &&
       !deps.isQuitting()
     ) {
@@ -241,16 +286,20 @@ export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
   win.webContents.on('did-finish-load', () => {
     const currentUrl = win.webContents.getURL();
     const disposition = classifyUrl(currentUrl);
-    if (disposition === 'ytmusic' && cachedMacosCss) {
-      void win.webContents.insertCSS(cachedMacosCss);
+    syncWindowsTitleBarOverlay(win, disposition === 'auth');
+    if (disposition === 'ytmusic' && cachedPlatformCss) {
+      void win.webContents.insertCSS(cachedPlatformCss);
     } else if (disposition === 'auth') {
-      void win.webContents.insertCSS(AUTH_POPUP_CSS);
+      void win.webContents.insertCSS(
+        isWin ? WINDOWS_AUTH_POPUP_CSS : AUTH_POPUP_CSS
+      );
     }
     win.webContents.send(IPC.FULLSCREEN_CHANGED, win.isFullScreen());
     deps.onNavigationUpdated();
   });
 
-  win.webContents.on('did-navigate', () => {
+  win.webContents.on('did-navigate', (_event, url) => {
+    syncWindowsTitleBarOverlay(win, classifyUrl(url) === 'auth');
     deps.onNavigationUpdated();
   });
 
@@ -282,6 +331,7 @@ export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
           titleBarStyle: 'default',
           backgroundColor: '#ffffff',
           autoHideMenuBar: true,
+          icon: iconPath,
           webPreferences: {
             contextIsolation: true,
             nodeIntegration: false,

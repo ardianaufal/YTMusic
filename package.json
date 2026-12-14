@@ -1,7 +1,7 @@
 {
   "name": "ytmusic-mac",
   "version": "1.0.0",
-  "description": "Native-feeling macOS desktop app for YouTube Music",
+  "description": "Native-feeling macOS and Windows desktop app for YouTube Music",
   "private": true,
   "main": "dist/main/index.js",
   "author": "ardianaufal",
@@ -15,7 +15,10 @@
     "dist:mac": "npm run build && electron-builder --mac --arm64 --x64 --publish never",
     "dist:mac:arm64": "npm run build && electron-builder --mac --arm64 --publish never",
     "dist:mac:x64": "npm run build && electron-builder --mac --x64 --publish never",
-    "dist:mac:adhoc": "npm run build && electron-builder --mac --arm64 --x64 -c.mac.identity=- --publish never"
+    "dist:mac:adhoc": "npm run build && electron-builder --mac --arm64 --x64 -c.mac.identity=- --publish never",
+    "dist:win": "npm run build && electron-builder --win --x64 --arm64 --publish never",
+    "dist:win:x64": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:win:arm64": "npm run build && electron-builder --win --arm64 --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

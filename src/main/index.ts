@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, session } from 'electron';
 import {
+  APP_ID,
   APP_NAME,
   GOOGLE_ACCOUNT_CHOOSER_URL,
   YTMUSIC_URL,
@@ -15,8 +16,12 @@ import { PlaybackController, formatWindowTitle } from './playback-controller';
 import { SettingsStore } from './store';
 import { TrayManager } from './tray';
 import { createMainWindow } from './window';
+import { updateWindowsThumbar } from './windows-thumbar';
 
 app.setName(APP_NAME);
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_ID);
+}
 app.commandLine.appendSwitch(
   'enable-features',
   'HardwareMediaKeyHandling,MediaSessionService'
@@ -54,8 +59,12 @@ if (gotSingleInstanceLock) {
   let mediaKeyManager: MediaKeyManager | null = null;
   let notificationManager: TrackNotificationManager | null = null;
 
+  let ensureWindowCallback: (() => BrowserWindow) | null = null;
+
   app.on('second-instance', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
+    if (ensureWindowCallback) {
+      showAndFocusMainWindow(ensureWindowCallback);
+    } else if (mainWindow && !mainWindow.isDestroyed()) {
       showAndFocusMainWindow(() => mainWindow!);
     }
   });
@@ -93,6 +102,7 @@ if (gotSingleInstanceLock) {
       });
       return mainWindow;
     };
+    ensureWindowCallback = ensureMainWindow;
 
     const sendCommandToRenderer = (command: PlaybackCommand): void => {
       if (!mainWindow || mainWindow.isDestroyed()) {
@@ -206,6 +216,7 @@ if (gotSingleInstanceLock) {
       Menu.setApplicationMenu(appMenu);
 
       updateDockMenu(track, (cmd) => controller.dispatchCommand(cmd));
+      updateWindowsThumbar(win, track, (cmd) => controller.dispatchCommand(cmd));
       trayManager?.update(track, settings, Boolean(win && win.isVisible()));
     };
 
